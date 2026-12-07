@@ -2,8 +2,10 @@ import type { Category, Stream } from "./types";
 
 /**
  * Rich offline dataset so the UI is fully usable even without network access
- * to Kick (e.g. inside a restricted sandbox). When the real Kick API is
- * reachable, these are replaced by live data — see kick.ts.
+ * to Kick (e.g. inside a restricted sandbox). To make the app genuinely
+ * usable here, the channel SLUGS are REAL Kick channels — so when you open a
+ * channel the official Kick embed player loads that real livestream.
+ * When the real Kick API is reachable, these are replaced by live data.
  */
 
 const CATS: Category[] = [
@@ -17,25 +19,54 @@ const CATS: Category[] = [
   { id: "irl", name: "IRL", slug: "irl", viewers: 31220 },
   { id: "music", name: "Music", slug: "music", viewers: 24400 },
   { id: "sports", name: "Sports", slug: "sports", viewers: 19800 },
-  { id: "racing", name: "Racing", slug: "racing", viewers: 15600 },
+  { id: "valorant", name: "VALORANT", slug: "valorant", viewers: 17600 },
   { id: "chess", name: "Chess", slug: "chess", viewers: 11200 },
+];
+
+// [name, slug, category, title, viewers, lang, mature]
+const CH: [string, string, string, string, number, string, boolean][] = [
+  ["xQc", "xqc", "Just Chatting", "Just Chatting with the chat 🔥", 42310, "en", false],
+  ["Westcol", "westcol", "IRL", "Directo desde España 🇪🇸", 38900, "es", false],
+  ["Trainwreckstv", "trainwreckstv", "Slots", "HUGE night on the slots 🎰", 17620, "en", true],
+  ["Adin Ross", "adinross", "Just Chatting", "Late night talks & games", 31200, "en", false],
+  ["Kai Cenat", "kaicenat", "Just Chatting", "Streaming with the fam", 29800, "en", false],
+  ["Silky", "silky", "Gaming", "Ranked grind to Radiant", 15400, "en", false],
+  ["Mizkif", "mizkif", "Just Chatting", "Chilling & reacting", 12900, "en", false],
+  ["Pokimane", "pokimane", "Just Chatting", "Cozy just chatting ☕", 14100, "en", false],
+  ["DrDisrespect", "drdisrespect", "Gaming", "The Viper strikes again", 11200, "en", false],
+  ["MoistCr1TiKaL", "moistcr1tikal", "Gaming", "Variety gaming & reactions", 9800, "en", false],
+  ["Shroud", "shroud", "Gaming", "FPS aim god — ranked", 8700, "en", false],
+  ["TimTheTatman", "timthetatman", "Gaming", "Variety with the boys", 7600, "en", false],
+  ["LolTyler1", "loltyler1", "Gaming", "League but better", 6900, "en", false],
+  ["Destiny", "destiny", "Just Chatting", "Debates & just chatting", 5400, "en", false],
+  ["HasanAbi", "hasanabi", "Just Chatting", "News & politics live", 6100, "en", false],
+  ["Forsen", "forsen", "Gaming", "Gaming & shenanigans", 4800, "en", false],
+  ["Sodapoppin", "sodapoppin", "Gaming", "Variety streams", 4300, "en", false],
+  ["Ludwig", "ludwig", "Just Chatting", "Mogul moments", 5200, "en", false],
+  ["QTCinderella", "qtcinderella", "Just Chatting", "Baking & just chatting", 3900, "en", false],
+  ["xChocoBars", "xchocobars", "Gaming", "Cozy variety gaming", 3400, "en", false],
+  ["Summit1g", "summit1g", "Gaming", "Let's gooo — ranked", 8200, "en", false],
+  ["Clix", "clix", "Fortnite", "Fortnite scrims & tournaments", 9100, "en", false],
+  ["Tarik", "tarik", "VALORANT", "VALORANT pro plays", 7300, "en", false],
+  ["Kyedae", "kyedae", "VALORANT", "VALORANT & just chatting", 4900, "en", false],
+  ["Gaming", "gaming", "Gaming", "Community game night", 2600, "en", false],
 ];
 
 function mk(
   i: number,
-  channel: string,
-  title: string,
+  name: string,
+  slug: string,
   category: string,
+  title: string,
   viewers: number,
-  lang = "en",
-  mature = false
+  lang: string,
+  mature: boolean
 ): Stream {
-  const slug = channel.toLowerCase().replace(/[^a-z0-9]+/g, "");
   return {
     id: `demo-${i}`,
     slug,
     title,
-    channelName: channel,
+    channelName: name,
     channelSlug: slug,
     viewers,
     category,
@@ -47,38 +78,7 @@ function mk(
   };
 }
 
-const STREAMS: Stream[] = [
-  mk(1, "StreamerZane", "Late night Just Chatting with the squad 🔥", "Just Chatting", 42310),
-  mk(2, "NovaPlays", "Ranked grind to Radiant — road to top 500", "Gaming", 28940),
-  mk(3, "LuckyLeo", "HUGE wins tonight? Let's find out 🎰", "Slots", 17620),
-  mk(4, "PixelPro", "Fortnite Cash Cup warmups", "Fortnite", 15230),
-  mk(5, "ClutchKing", "Faceit level 10 tryhard — no mercy", "Counter-Strike", 13480),
-  mk(6, "MidLaneMain", "Challenger climb — educational gameplay", "League of Legends", 12110),
-  mk(7, "WarZoneWolf", "Pro am scrims with the boys", "Call of Duty", 9870),
-  mk(8, "WanderIRL", "Exploring Tokyo at night 🌃", "IRL", 8430),
-  mk(9, "BeatMaker", "Producing a track live from scratch", "Music", 7120),
-  mk(10, "GoalPoacher", "Watchalong — matchday live reactions", "Sports", 6650),
-  mk(11, "TurboTracks", "Time trial Tuesday — leaderboard hunt", "Racing", 5210),
-  mk(12, "CheckmateChi", "Bullet chess vs viewers", "Chess", 4380),
-  mk(13, "ChattyCara", "Morning coffee & cozy Just Chatting ☕", "Just Chatting", 9120),
-  mk(14, "RageQuitRaj", "Souls-like no-hit attempt (send help)", "Gaming", 11240),
-  mk(15, "SpinCity", "Weekend slots marathon 🎰🎰", "Slots", 14310, "en", true),
-  mk(16, "SniperSage", "AWP only challenge — one taps only", "Counter-Strike", 8230),
-  mk(17, "TopLanerTom", "Diamond to Master — jungle gap?", "League of Legends", 6890),
-  mk(18, "DropZoneDex", "Resurgence grind — winstreaking", "Call of Duty", 5540),
-  mk(19, "StreetFoodSam", "Night market tour + mukbang 🍜", "IRL", 4760),
-  mk(20, "LoFiLuna", "Chill beats to study/relax to", "Music", 3990),
-  mk(21, "PitchSidePriya", "Post-match analysis & Q&A", "Sports", 3410),
-  mk(22, "DriftDylan", "Tuning the build before the race", "Racing", 2980),
-  mk(23, "GrandmasterG", "Simul against 10 viewers", "Chess", 2510),
-  mk(24, "VibeVictor", "Late night talks & viewer games", "Just Chatting", 7320),
-  mk(25, "BossRushBella", "All bosses no damage — patience arc", "Gaming", 8650),
-  mk(26, "JackpotJin", "Chasing the mega win 💎", "Slots", 10240, "en", true),
-  mk(27, "FragFestFelix", "Mirage only — lurk spots explained", "Counter-Strike", 6040),
-  mk(28, "SupportMainSara", "Climb with enchanters only", "League of Legends", 4980),
-  mk(29, "BRBeast", "Tournament finals — must win", "Fortnite", 8760),
-  mk(30, "RoamRavi", "City walk & language practice", "IRL", 3120),
-];
+const STREAMS: Stream[] = CH.map((c, i) => mk(i, c[0], c[1], c[2], c[3], c[4], c[5], c[6]));
 
 export const DEMO_CATEGORIES = CATS;
 export const DEMO_STREAMS = STREAMS;

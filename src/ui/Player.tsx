@@ -2,24 +2,27 @@ import React, { useEffect, useRef, useState } from "react";
 import Hls from "hls.js";
 import type { Stream } from "../lib/types";
 import { getPlayback, KICK_WATCH_URL } from "../lib/kick";
-import { formatViewers } from "../lib/format";
 import { useFocusable } from "./FocusProvider";
 import { Poster } from "./Poster";
 
-type State = "loading" | "playing" | "error" | "demo";
+type Mode = "loading" | "hls" | "embed";
 
 export function Player({
   slug,
   stream,
+  demoMode,
   onExit,
 }: {
   slug: string;
   stream?: Stream;
+  demoMode?: boolean;
   onExit: () => void;
 }) {
   const videoRef = useRef<HTMLVideoElement>(null);
-  const [state, setState] = useState<State>("loading");
+  const [mode, setMode] = useState<Mode>("loading");
+  const [source, setSource] = useState<{ live?: string; dvr?: string } | null>(null);
   const [paused, setPaused] = useState(false);
+
   const back = useFocusable({ focusKey: "player-back", onSelect: onExit, autoFocus: true });
   const toggle = useFocusable({
     focusKey: "player-toggle",
@@ -32,49 +35,72 @@ export function Player({
     },
   });
 
+  // Decide playback path. In demo/sandbox mode we go straight to Kick's embed
+  // (instant, works in any browser). Otherwise try the ad-blocked HLS route
+  // and fall back to the embed if it can't be reached.
   useEffect(() => {
-    let hls: Hls | null = null;
+    if (demoMode) {
+      setMode("embed");
+      return;
+    }
     let cancelled = false;
-    setState("loading");
-    (async () => {
-      const { source, demo } = await getPlayback(slug);
-      if (cancelled) return;
-      if (!source || (!source.live && !source.dvr)) {
-        setState(demo ? "demo" : "error");
-        return;
+    let done = false;
+    let hlsRef: Hls | null = null;
+    const to = setTimeout(() => {
+      if (!cancelled && !done) {
+        done = true;
+        setMode("embed");
       }
-      const url = source.live || source.dvr || "";
-      const video = videoRef.current;
-      if (!video) return;
-      if (Hls.isSupported()) {
-        hls = new Hls({ lowLatencyMode: true, enableWorker: true });
-        hls.loadSource(url);
-        hls.attachMedia(video);
-        hls.on(Hls.Events.MANIFEST_PARSED, () => {
-          video.play().catch(() => {});
-          setState("playing");
-        });
-        hls.on(Hls.Events.ERROR, (_e, d) => {
-          if (d.fatal) setState("error");
-        });
-      } else if (video.canPlayType("application/vnd.apple.mpegurl")) {
-        video.src = url;
-        video.play().catch(() => {});
-        setState("playing");
+    }, 4500);
+    (async () => {
+      const r = await getPlayback(slug);
+      if (cancelled || done) return;
+      clearTimeout(to);
+      done = true;
+      if (r.source && (r.source.live || r.source.dvr)) {
+        setSource({ live: r.source.live, dvr: r.source.dvr });
+        setMode("hls");
       } else {
-        setState("error");
+        setMode("embed");
       }
     })();
     return () => {
       cancelled = true;
+      clearTimeout(to);
+      if (hlsRef) hlsRef.destroy();
+    };
+  }, [slug, demoMode]);
+
+  // Attach HLS once we have a source.
+  useEffect(() => {
+    if (mode !== "hls" || !source) return;
+    const video = videoRef.current;
+    if (!video) return;
+    const url = source.live || source.dvr || "";
+    let hls: Hls | null = null;
+    if (Hls.isSupported()) {
+      hls = new Hls({ lowLatencyMode: true, enableWorker: true });
+      hls.loadSource(url);
+      hls.attachMedia(video);
+      hls.on(Hls.Events.MANIFEST_PARSED, () => video.play().catch(() => {}));
+      hls.on(Hls.Events.ERROR, (_e, d) => {
+        if (d.fatal) setMode("embed");
+      });
+    } else if (video.canPlayType("application/vnd.apple.mpegurl")) {
+      video.src = url;
+      video.play().catch(() => {});
+    } else {
+      setMode("embed");
+    }
+    return () => {
       if (hls) hls.destroy();
     };
-  }, [slug]);
+  }, [mode, source]);
 
   return (
     <div className="player-screen">
       <div className="player-stage">
-        {state === "playing" && (
+        {mode === "hls" ? (
           <video
             ref={videoRef}
             className="player-video"
@@ -83,47 +109,39 @@ export function Player({
             playsInline
             controls={false}
           />
-        )}
-        {(state === "loading" || state === "demo" || state === "error") && (
-          <div className="player-poster">
-            <Poster
-              src={stream?.thumbnailUrl}
-              seed={slug}
-              label={stream?.channelName || slug}
-              className="player-poster-img"
-            />
-            <div className="player-poster-scrim" />
-          </div>
-        )}
-
-        {state === "loading" && <div className="player-loading">Connecting to stream…</div>}
-        {state === "demo" && (
-          <div className="player-note">
-            <h3>Demo mode</h3>
-            <p>
-              This sandbox has no network access to Kick, so the live HLS stream can’t load here.
-              Run the app where Kick is reachable to watch live.
-            </p>
-            <a className="btn primary" href={KICK_WATCH_URL(slug)} target="_blank" rel="noreferrer">
-              ▶ Open {slug} on Kick
-            </a>
-          </div>
-        )}
-        {state === "error" && (
-          <div className="player-note">
-            <h3>Stream unavailable</h3>
-            <p>This channel may be offline or the playback source couldn’t be resolved.</p>
-            <a className="btn primary" href={KICK_WATCH_URL(slug)} target="_blank" rel="noreferrer">
-              ▶ Open {slug} on Kick
-            </a>
-          </div>
+        ) : (
+          <>
+            <div className="player-poster">
+              <Poster
+                src={stream?.thumbnailUrl}
+                seed={slug}
+                label={stream?.channelName || slug}
+                className="player-poster-img"
+              />
+            </div>
+            {mode === "embed" && (
+              <iframe
+                className="player-iframe"
+                src={`https://player.kick.com/${slug}?autoplay=true`}
+                title={`${slug} on Kick`}
+                allow="autoplay; encrypted-media; fullscreen; picture-in-picture"
+                allowFullScreen
+              />
+            )}
+            {mode === "loading" && <div className="player-loading">Connecting to stream…</div>}
+            {mode === "embed" && (
+              <div className="player-embed-note">
+                ▶ Via Kick’s player · Kick may show its own ads here
+              </div>
+            )}
+          </>
         )}
 
         {stream && (
           <div className="player-info">
             <div className="player-info-title">{stream.title}</div>
             <div className="player-info-sub">
-              {stream.channelName} · {formatViewers(stream.viewers)} watching
+              {stream.channelName} · {stream.viewers.toLocaleString()} watching
               {stream.category ? ` · ${stream.category}` : ""}
             </div>
           </div>
@@ -137,7 +155,7 @@ export function Player({
           >
             ⬅ Back
           </button>
-          {state === "playing" && (
+          {mode === "hls" && (
             <button
               ref={toggle.setRef}
               className={"ctrl" + (toggle.focused ? " focused" : "")}
@@ -152,6 +170,9 @@ export function Player({
               {paused ? "▶ Play" : "⏸ Pause"}
             </button>
           )}
+          <a className="ctrl" href={KICK_WATCH_URL(slug)} target="_blank" rel="noreferrer">
+            ↗ Kick
+          </a>
         </div>
       </div>
     </div>

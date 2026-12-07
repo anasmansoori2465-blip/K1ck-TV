@@ -19,6 +19,7 @@ export function Channel({
   const [stream, setStream] = useState<Stream | undefined>();
   const [related, setRelated] = useState<Stream[]>([]);
   const [channelName, setChannelName] = useState<string>(slug);
+  const [demo, setDemo] = useState<boolean>(false);
 
   useEffect(() => {
     let c = false;
@@ -29,6 +30,7 @@ export function Channel({
       setStream(found);
       setRelated(live.streams);
       setChannelName(ch.channel.name || slug);
+      setDemo(live.demo || ch.demo);
     })();
     return () => {
       c = true;
@@ -42,7 +44,7 @@ export function Channel({
 
   return (
     <div className="channel">
-      <Player slug={slug} stream={stream} onExit={goBack} />
+      <Player slug={slug} stream={stream} demoMode={demo} onExit={goBack} />
       <div className="screen-pad">
         <div className="channel-head">
           <h1 className="channel-title">{stream?.title || `Watch ${channelName}`}</h1>

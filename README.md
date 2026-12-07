@@ -12,8 +12,9 @@ A web TV app that turns Kick into a living-room experience: big posters, smooth 
 - **🛡 Brave-style Ad Blocker** (ON by default) — a network-layer proxy that answers ad/tracker/telemetry beacons with `204`, plus it hides promotional content in the UI.
 - **👪 TV-Safe / Family Mode** (ON by default) — filters out **all** mature & adult lives, videos and recommendations. Nothing adult shows up on the TV.
 - **Live data from Kick** — uses Kick’s public endpoints (`web.kick.com` livestreams + `kick.com` categories) and the `web.kick.com` HLS playback API, all through a same-origin proxy (no API key, no CORS).
-- **HLS player** — `hls.js` plays Kick’s own stream (no banner ads). Falls back to “Open on Kick” if a stream can’t be resolved.
-- **Offline demo mode** — if Kick isn’t reachable, the UI loads a rich demo dataset so the app is always usable.
+- **Player that actually plays** — prefers the ad-blocked `hls.js` route when the Kick proxy is reachable (no banner ads); otherwise falls back to **Kick’s official embed player** (`player.kick.com/{slug}`) so a real stream plays in any browser, instantly, with no API key.
+- **Real channels in demo mode** — the offline demo dataset uses *real* Kick channel slugs, so even with no network you can open a channel and watch that real livestream via the embed.
+- **Offline demo mode** — if Kick isn’t reachable, the browse list loads a rich demo dataset so the UI is always usable. (In a restricted sandbox the browse list is demo, but the player still plays real streams via the embed.)
 
 ---
 
