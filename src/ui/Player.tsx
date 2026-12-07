@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import Hls from "hls.js";
 import type { Stream } from "../lib/types";
-import { getPlayback, KICK_WATCH_URL } from "../lib/kick";
+import { getPlayback, openKick } from "../lib/kick";
 import { useFocusable } from "./FocusProvider";
 import { Poster } from "./Poster";
 
@@ -24,10 +24,15 @@ export function Player({
   const [paused, setPaused] = useState(false);
   const [embedFailed, setEmbedFailed] = useState(false);
 
-  const back = useFocusable({ focusKey: "player-back", onSelect: onExit, autoFocus: true });
+  const back = useFocusable({
+    focusKey: "player-back",
+    onSelect: onExit,
+    autoFocus: !demoMode,
+  });
   const open = useFocusable({
     focusKey: "player-open",
-    onSelect: () => window.open(KICK_WATCH_URL(slug), "_blank", "noopener"),
+    onSelect: () => openKick(slug),
+    autoFocus: !!demoMode,
   });
   const toggle = useFocusable({
     focusKey: "player-toggle",
@@ -185,9 +190,9 @@ export function Player({
           <button
             ref={open.setRef}
             className={"ctrl primary" + (open.focused ? " focused" : "")}
-            onClick={() => window.open(KICK_WATCH_URL(slug), "_blank", "noopener")}
+            onClick={() => openKick(slug)}
           >
-            ↗ Open on Kick
+            ▶ Watch Live on Kick
           </button>
         </div>
       </div>

@@ -220,3 +220,21 @@ export async function getPlayback(slug: string): Promise<{ source: PlayerSource 
 }
 
 export const KICK_WATCH_URL = (slug: string) => `https://kick.com/${slug}`;
+
+/**
+ * Open the ORIGINAL Kick channel page. Uses a popup first (so we stay in the
+ * app on a real machine), but if the preview/iframe blocks popups it falls back
+ * to navigating the current tab — which always works. This is the reliable
+ * "watch live" path everywhere.
+ */
+export function openKick(slug: string): void {
+  const url = KICK_WATCH_URL(slug);
+  try {
+    const w = window.open(url, "_blank", "noopener");
+    if (!w || w.closed) {
+      (window.top || window).location.href = url;
+    }
+  } catch {
+    (window.top || window).location.href = url;
+  }
+}
