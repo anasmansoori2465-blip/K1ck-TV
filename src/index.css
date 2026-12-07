@@ -525,6 +525,28 @@ a {
   padding: 8px 12px;
   border-radius: 999px;
 }
+.player-embed-fail {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 0 8vw;
+  font-size: 22px;
+  font-weight: 700;
+  color: #fff;
+  background: rgba(0, 0, 0, 0.55);
+}
+.ctrl.primary {
+  background: var(--green);
+  color: #06210a;
+  border-color: transparent;
+}
+.ctrl.primary.focused {
+  box-shadow: 0 0 0 4px var(--green), 0 14px 36px rgba(0, 0, 0, 0.6);
+}
 .player-poster-scrim {
   position: absolute;
   inset: 0;

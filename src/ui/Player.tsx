@@ -22,8 +22,13 @@ export function Player({
   const [mode, setMode] = useState<Mode>("loading");
   const [source, setSource] = useState<{ live?: string; dvr?: string } | null>(null);
   const [paused, setPaused] = useState(false);
+  const [embedFailed, setEmbedFailed] = useState(false);
 
   const back = useFocusable({ focusKey: "player-back", onSelect: onExit, autoFocus: true });
+  const open = useFocusable({
+    focusKey: "player-open",
+    onSelect: () => window.open(KICK_WATCH_URL(slug), "_blank", "noopener"),
+  });
   const toggle = useFocusable({
     focusKey: "player-toggle",
     onSelect: () => {
@@ -35,7 +40,7 @@ export function Player({
     },
   });
 
-  // Decide playback path. In demo/sandbox mode we go straight to Kick's embed
+  // Decide playback path. In demo/sandbox mode go straight to Kick's embed
   // (instant, works in any browser). Otherwise try the ad-blocked HLS route
   // and fall back to the embed if it can't be reached.
   useEffect(() => {
@@ -45,13 +50,12 @@ export function Player({
     }
     let cancelled = false;
     let done = false;
-    let hlsRef: Hls | null = null;
     const to = setTimeout(() => {
       if (!cancelled && !done) {
         done = true;
         setMode("embed");
       }
-    }, 4500);
+    }, 3500);
     (async () => {
       const r = await getPlayback(slug);
       if (cancelled || done) return;
@@ -67,7 +71,6 @@ export function Player({
     return () => {
       cancelled = true;
       clearTimeout(to);
-      if (hlsRef) hlsRef.destroy();
     };
   }, [slug, demoMode]);
 
@@ -97,6 +100,8 @@ export function Player({
     };
   }, [mode, source]);
 
+  const showEmbed = mode === "embed" && !embedFailed;
+
   return (
     <div className="player-screen">
       <div className="player-stage">
@@ -119,17 +124,24 @@ export function Player({
                 className="player-poster-img"
               />
             </div>
-            {mode === "embed" && (
+            {showEmbed && (
               <iframe
                 className="player-iframe"
                 src={`https://player.kick.com/${slug}?autoplay=true`}
                 title={`${slug} on Kick`}
                 allow="autoplay; encrypted-media; fullscreen; picture-in-picture"
                 allowFullScreen
+                onError={() => setEmbedFailed(true)}
               />
             )}
             {mode === "loading" && <div className="player-loading">Connecting to stream…</div>}
-            {mode === "embed" && (
+            {embedFailed && (
+              <div className="player-embed-fail">
+                ⚠️ In-app player blocked by your browser/preview. Use <b>“Open on Kick”</b> below
+                to watch in a new tab.
+              </div>
+            )}
+            {mode === "embed" && !embedFailed && (
               <div className="player-embed-note">
                 ▶ Via Kick’s player · Kick may show its own ads here
               </div>
@@ -170,9 +182,13 @@ export function Player({
               {paused ? "▶ Play" : "⏸ Pause"}
             </button>
           )}
-          <a className="ctrl" href={KICK_WATCH_URL(slug)} target="_blank" rel="noreferrer">
-            ↗ Kick
-          </a>
+          <button
+            ref={open.setRef}
+            className={"ctrl primary" + (open.focused ? " focused" : "")}
+            onClick={() => window.open(KICK_WATCH_URL(slug), "_blank", "noopener")}
+          >
+            ↗ Open on Kick
+          </button>
         </div>
       </div>
     </div>

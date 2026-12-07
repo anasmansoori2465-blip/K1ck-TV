@@ -29,6 +29,26 @@ async function getJson<T>(url: string, init?: RequestInit): Promise<T> {
   }
 }
 
+/**
+ * Fetch Kick directly from the BROWSER (no sandbox proxy). This can return live
+ * data when the user's browser is allowed to reach Kick and Kick reflects the
+ * Origin (CORS). If blocked, it throws and we fall back to the proxy/demo.
+ */
+async function directJson<T>(url: string): Promise<T> {
+  const ctrl = new AbortController();
+  const t = setTimeout(() => ctrl.abort(), 6000);
+  try {
+    const res = await fetch(url, {
+      signal: ctrl.signal,
+      headers: { Accept: "application/json" },
+    });
+    if (!res.ok) throw new Error("HTTP " + res.status);
+    return (await res.json()) as T;
+  } finally {
+    clearTimeout(t);
+  }
+}
+
 /* ---------- normalization ---------- */
 
 function normStream(raw: any): Stream | null {
@@ -81,6 +101,13 @@ function asArray(data: any): any[] {
 /* ---------- public API (with demo fallback) ---------- */
 
 export async function getLiveStreams(): Promise<{ streams: Stream[]; demo: boolean }> {
+  // 1) Direct from the user's browser (live, if CORS allows)
+  try {
+    const data = await directJson<any[]>("https://kick.com/api/v2/livestreams?page_size=30");
+    const streams = asArray(data).map(normStream).filter(Boolean) as Stream[];
+    if (streams.length) return { streams, demo: false };
+  } catch {}
+  // 2) Via dev proxy (works on a machine with internet)
   try {
     const data = await getJson<any[]>("https://web.kick.com/api/v1/livestreams");
     const streams = asArray(data).map(normStream).filter(Boolean) as Stream[];
@@ -90,6 +117,13 @@ export async function getLiveStreams(): Promise<{ streams: Stream[]; demo: boole
 }
 
 export async function getCategories(): Promise<{ categories: Category[]; demo: boolean }> {
+  // 1) Direct
+  try {
+    const data = await directJson<any>("https://kick.com/api/v2/categories");
+    const cats = asArray(data).map(normCategory).filter(Boolean) as Category[];
+    if (cats.length) return { categories: cats, demo: false };
+  } catch {}
+  // 2) Via proxy
   try {
     const data = await getJson<any>("https://kick.com/api/v1/subcategories");
     const cats = asArray(data).map(normCategory).filter(Boolean) as Category[];
@@ -101,6 +135,15 @@ export async function getCategories(): Promise<{ categories: Category[]; demo: b
 export async function getCategoryStreams(
   slug: string
 ): Promise<{ streams: Stream[]; demo: boolean }> {
+  // 1) Direct
+  try {
+    const data = await directJson<any>(
+      `https://kick.com/api/v2/categories/${encodeURIComponent(slug)}/livestreams`
+    );
+    const streams = asArray(data).map(normStream).filter(Boolean) as Stream[];
+    if (streams.length) return { streams, demo: false };
+  } catch {}
+  // 2) Via proxy
   try {
     const data = await getJson<any>(
       `https://web.kick.com/api/v1/livestreams?category=${encodeURIComponent(slug)}`
@@ -112,6 +155,21 @@ export async function getCategoryStreams(
 }
 
 export async function getChannel(slug: string): Promise<{ channel: Channel; demo: boolean }> {
+  // 1) Direct
+  try {
+    const data = await directJson<any>(`https://kick.com/api/v2/channels/${slug}`);
+    const c: Channel = {
+      slug: data.slug || slug,
+      name: data.user?.username || data.name || slug,
+      bio: data.user?.bio || data.bio,
+      followers: data.followers_count ?? data.user?.followers_count,
+      avatarUrl: data.user?.profile_picture || data.profile_picture,
+      bannerUrl: data.banner_picture,
+      verified: !!data.verified,
+    };
+    return { channel: c, demo: false };
+  } catch {}
+  // 2) Via proxy
   try {
     const data = await getJson<any>(`https://kick.com/api/v2/channels/${slug}`);
     const c: Channel = {
